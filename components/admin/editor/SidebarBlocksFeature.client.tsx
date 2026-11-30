@@ -57,14 +57,14 @@ function SidebarDropPlugin() {
 }
 
 export const SidebarBlocksFeatureClient = createClientFeature(({ resolvedFeatures }) => {
-  // Keep each feature's nodes/renderers and formatting controls, but make the
-  // sidebar the only insertion menu. Clone entries so other editors are unaffected.
+  // Keep nodes/renderers and existing text-size state, but omit its toolbar button.
+  // The sidebar remains the only insertion menu. Clone entries so other editors are unaffected.
   for (const [key, feature] of resolvedFeatures) {
     resolvedFeatures.set(key, {
       ...feature,
       slashMenu: undefined,
       toolbarFixed: feature.toolbarFixed ? {
-        groups: feature.toolbarFixed.groups.filter((group) => !["add", "blocks", "inlineBlocks"].includes(group.key)),
+        groups: feature.toolbarFixed.groups.filter((group) => !["add", "blocks", "inlineBlocks", "textState"].includes(group.key)),
       } : undefined,
     });
   }
