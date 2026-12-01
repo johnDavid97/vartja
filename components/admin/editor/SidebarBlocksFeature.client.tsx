@@ -64,7 +64,28 @@ export const SidebarBlocksFeatureClient = createClientFeature(({ resolvedFeature
       ...feature,
       slashMenu: undefined,
       toolbarFixed: feature.toolbarFixed ? {
-        groups: feature.toolbarFixed.groups.filter((group) => !["add", "blocks", "inlineBlocks", "textState"].includes(group.key)),
+        groups: feature.toolbarFixed.groups
+          .filter((group) => !["add", "blocks", "inlineBlocks", "textState"].includes(group.key))
+          .map((group) => key === "orderedList" || key === "unorderedList" ? {
+            type: "buttons" as const,
+            key: "postLists",
+            order: 26,
+            // Reuse Payload's commands, labels and active-state detection.
+            items: group.items.map((item) => {
+              const Icon = item.ChildComponent;
+              return {
+                ...item,
+                // Payload treats order=0 as unset, so use positive sort positions.
+                order: key === "unorderedList" ? 1 : 2,
+                ChildComponent: () => <>
+                  {Icon && <Icon />}
+                  <span className="post-toolbar-label">
+                    {key === "unorderedList" ? "Punktliste" : "Nummerert liste"}
+                  </span>
+                </>,
+              };
+            }),
+          } : group),
       } : undefined,
     });
   }

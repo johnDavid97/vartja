@@ -84,8 +84,7 @@ try {
   const originalHeading = editor.getByRole("heading", { name: "Original heading", exact: true });
   await originalHeading.locator('[data-lexical-text="true"]').first().click({ clickCount: 3 });
   assert.equal(await page.evaluate(() => window.getSelection()?.toString().trim()), "Original heading");
-  await page.getByRole("button", { name: "textState dropdown", exact: true }).first().click();
-  await page.getByRole("button", { name: "Stor", exact: true }).filter({ visible: true }).last().click();
+  await expect(page.getByRole("button", { name: "textState dropdown", exact: true })).toHaveCount(0);
   const addedHeading = originalHeading;
   const addedBox = await originalHeading.boundingBox();
   assert(addedBox);
@@ -144,7 +143,8 @@ try {
   const articleBody = article.getByRole("region", { name: "Artikkelinnhold", exact: true });
   const headings = await articleBody.locator("h2").allTextContents();
   assert.deepEqual(headings, ["Original heading"]);
-  await expect(article.getByRole("heading", { name: "Original heading" }).locator('span[style*="font-size"]')).toHaveCSS("font-size", "22px");
+  // Existing saved text-size preservation is covered by post-editor-controls;
+  // this legacy-content fixture no longer offers a text-size editing dropdown.
   await expect(articleBody.getByRole("img", { name: "Temporary editor photo" })).toBeVisible();
   await expect(articleBody.getByRole("img", { name: "New dropped photo" })).toBeVisible();
   await expect(article.getByText("New photo caption", { exact: true })).toBeVisible();

@@ -17,7 +17,7 @@ try {
     name: "posts_design",
     port: 3111,
     migration: "20261119_120845_household_member_rejection",
-    testFile: "tests/integration/posts-design.ts",
+    testFile: ["tests/integration/posts-design.ts", "tests/integration/post-editor-controls.ts", "tests/integration/visual-editor.ts"],
     async verifyRollback(database) {
       assert.deepEqual(await memberStatusValues(database), ["pending", "approved"]);
     },

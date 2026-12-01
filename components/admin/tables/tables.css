@@ -1,5 +1,7 @@
 /* Shared collection list/table presentation. Native Payload behavior stays intact. */
 .wedding-admin .admin-list { min-width: 0; }
+/* Keep Payload's permission-aware header create action, without its duplicate empty-state action. */
+.wedding-admin .admin-list .collection-list--posts .no-results__actions { display: none; }
 .wedding-admin .admin-list .list-header { display: flex; align-items: center; gap: 12px; padding-block: 28px 0; margin-bottom: 26px; }
 .wedding-admin .admin-list .list-header__content,
 .wedding-admin .admin-list .list-header__title-and-actions { display: contents; }
