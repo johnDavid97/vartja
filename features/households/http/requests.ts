@@ -1,4 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
+import { InvalidPublicSiteURLError, resolveAdminSiteSecurity } from "@/features/admin-security/site-origin";
 import { InvalidInvitationOriginError } from "../domain/invitation-url";
 import { HouseholdRegistrationError } from "../application/HouseholdRegistration";
 
@@ -12,7 +13,18 @@ export class HouseholdRequestError extends Error {
 /** Reject cross-origin mutations and read a bounded body before invoking any use case. */
 export async function readHouseholdRequest(request: Pick<Request, "headers"> & Partial<Pick<Request, "url" | "body">>, maximumBytes = 16_384): Promise<unknown> {
   if (!request.url) throw new HouseholdRequestError(403, "Ugyldig forespørsel.");
-  const expectedOrigin = new URL(request.url).origin;
+  // Behind a TLS-terminating proxy, request.url can contain the internal HTTP
+  // address. Trust the operator-configured public origin, never forwarding headers.
+  let expectedOrigin = new URL(request.url).origin;
+  const publicSiteUrl = process.env.PUBLIC_SITE_URL?.trim();
+  if (publicSiteUrl) {
+    try {
+      expectedOrigin = resolveAdminSiteSecurity(publicSiteUrl).origin;
+    } catch (error) {
+      if (!(error instanceof InvalidPublicSiteURLError)) throw error;
+      throw new HouseholdRequestError(503, "Nettsidens offentlige adresse er ugyldig. Kontakt administrator.");
+    }
+  }
   if (request.headers.get("origin") !== expectedOrigin || request.headers.get("sec-fetch-site") === "cross-site") {
     throw new HouseholdRequestError(403, "Ugyldig forespørsel. Åpne siden på nytt og prøv igjen.");
   }

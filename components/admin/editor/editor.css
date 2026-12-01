@@ -1,4 +1,15 @@
 /* Keep the editor clear; building controls live in the sidebar. */
+.post-toolbar-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .post-visual-editor [contenteditable="true"] {
   min-height: 24rem;
   padding-block: 1rem;

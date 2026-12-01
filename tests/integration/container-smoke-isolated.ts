@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { pbkdf2Sync, randomBytes } from "node:crypto";
+import { pbkdf2Sync, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -243,7 +243,32 @@ async function verifyGatewayNativeCookies(baseUrl: string): Promise<void> {
   assert.equal((await call("/api/household-summary", { headers: { authorization, cookie } })).status, 200, "Native cookie authentication must survive the gateway");
   assert.equal((await call("/api/household-summary", { headers: { authorization, cookie, origin: "https://untrusted.example" } })).status, 403, "Gateway must not launder an untrusted Origin");
   assert.equal((await call("/api/users/first-register", { method: "POST", headers: { authorization, "content-type": "application/json" }, body: "{}" })).status, 403);
-  console.log("PASS: real gateway preserves native login/cookie auth and Origin rejection; gate accounts do not gain administrator permissions.");
+  const administratorHeaders = { authorization, cookie, "content-type": "application/json" };
+  const invitation = await call("/api/household-invitation", { method: "POST", headers: administratorHeaders, body: "{}" });
+  assert.equal(invitation.status, 200, "Invitation must load through the proxy using the configured public origin");
+  const invitationData = await invitation.json() as { registrationUrl: string };
+  assert(invitationData.registrationUrl.startsWith(`${baseUrl}/andrea-og-martin/register#`), "Invitation must use the configured public address");
+  secrets.push(invitationData.registrationUrl);
+  const household = await call("/api/household-admin", {
+    method: "POST", headers: administratorHeaders,
+    body: JSON.stringify({ requestKey: randomUUID(), contactName: "Proxy Test", email: "proxy@example.test", additionalMembers: [] }),
+  });
+  assert.equal(household.status, 201, "Administrator household creation must work through the proxy");
+  const createdPost = await call("/api/posts", {
+    method: "POST", headers: administratorHeaders,
+    body: JSON.stringify({ title: "Proxy regression", description: "Disposable test post", _status: "published", visibility: "public", commentsEnabled: true }),
+  });
+  assert.equal(createdPost.status, 201, "Disposable comment target must be created");
+  const postId = ((await createdPost.json()) as { doc: { id: number } }).doc.id;
+  const commentBody = JSON.stringify({ requestKey: randomUUID(), body: "Disposable proxy comment", parentId: null });
+  const comment = await call(`/api/posts/${postId}/comments`, { method: "POST", headers: administratorHeaders, body: commentBody });
+  assert.equal(comment.status, 200, "Administrator comments must work through the proxy");
+  for (const [route, body] of [["/api/household-invitation", "{}"], ["/api/household-admin", "{}"], [`/api/posts/${postId}/comments`, commentBody]]) {
+    assert.equal((await call(route, { method: "POST", headers: { ...administratorHeaders, origin: "https://untrusted.example" }, body })).status, 403, "Cross-site requests must still be denied");
+    assert.equal((await call(route, { method: "POST", headers: { ...administratorHeaders, "sec-fetch-site": "cross-site" }, body })).status, 403, "Explicit cross-site browser metadata must still be denied");
+    assert.equal((await call(route, { method: "POST", headers: { authorization, "content-type": "application/json" }, body })).status, 403, "The staging gate alone must not authorize administrator operations");
+  }
+  console.log("PASS: real gateway preserves native auth and supports invitations, household creation and administrator comments while rejecting cross-site requests.");
 }
 
 async function main(): Promise<void> {

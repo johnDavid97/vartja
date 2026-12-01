@@ -24,7 +24,9 @@ try {
   docker('run', '-d', '--name', container, '--env-file', envFile, '-p', '127.0.0.1::5432', 'postgres:17-alpine');
   let ready = false;
   for (let i = 0; i < 60; i++) {
-    try { docker('exec', container, 'pg_isready', '-U', 'ci', '-d', 'postgres'); ready = true; break; } catch { await delay(500); }
+    // The image's temporary initialization server accepts Unix sockets before
+    // restarting. Wait for TCP so tests cannot connect during that restart.
+    try { docker('exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'ci', '-d', 'postgres'); ready = true; break; } catch { await delay(500); }
   }
   assert(ready, 'Disposable PostgreSQL failed readiness');
   const port = Number(docker('inspect', '--format', '{{(index (index .NetworkSettings.Ports "5432/tcp") 0).HostPort}}', container));
@@ -49,7 +51,7 @@ try {
   }
   success = true;
 } finally {
-  try { docker('rm', '-f', container); } catch { /* Name is exclusively owned by this run. */ }
+  try { docker('rm', '-fv', container); } catch { /* Container and anonymous volumes are exclusively owned by this run. */ }
   rmSync(envFile, { force: true });
   if (success) rmSync(directory, { recursive: true, force: true });
 }
